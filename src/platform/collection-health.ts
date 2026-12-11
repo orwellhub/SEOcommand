@@ -168,6 +168,16 @@ function validPosition(value: unknown): boolean {
   return value == null || (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 100);
 }
 
+// Tracked rankings store DataForSEO's rank_absolute, which counts every SERP element (ads,
+// featured snippets, People also ask) as well as organic results. A depth-100 organic pull can
+// therefore return an absolute rank above 100 for a page that is inside the top 100 organic
+// results, so the ranking check allows absolute ranks up to MAX_ABSOLUTE_RANK.
+export const MAX_ABSOLUTE_RANK = 300;
+
+function validAbsoluteRank(value: unknown): boolean {
+  return value == null || (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MAX_ABSOLUTE_RANK);
+}
+
 function validUrl(value: unknown): boolean {
   if (typeof value !== "string" || !value) return false;
   try { return ["http:", "https:"].includes(new URL(value).protocol); } catch { return false; }
@@ -181,14 +191,14 @@ export function validateCollectionEvidence(input: {
   ai: Array<{ confidence: number; recommendationPosition: number | null; costUsd: number; responseHash: string }>;
 }): ValidationIssue[] {
   const duplicateRanks = input.rankings.length - new Set(input.rankings.map((row) => `${row.trackedKeywordId}:${row.capturedOn}`)).size;
-  const badRanks = input.rankings.filter((row) => !validPosition(row.position) || !validPosition(row.previousPosition) || row.competitors.some((item) => !validPosition(item.position))).length;
+  const badRanks = input.rankings.filter((row) => !validAbsoluteRank(row.position) || !validAbsoluteRank(row.previousPosition) || row.competitors.some((item) => !validAbsoluteRank(item.position))).length;
   const badPages = input.competitors.flatMap((run) => run.pages).filter((page) => !validUrl(page.url) || [page.keywords, page.traffic, page.trafficCost].some((value) => value != null && (!Number.isFinite(Number(value)) || Number(value) < 0))).length;
   const badGaps = input.gaps.filter((row) => !validPosition(row.sitePosition) || !validPosition(row.competitorPosition) || [row.volume, row.difficulty, row.trafficPotential].some((value) => value != null && (!Number.isFinite(value) || value < 0)) || (row.difficulty != null && row.difficulty > 100)).length;
   const badLinks = input.links.filter((row) => !row.sourceDomain.trim() || row.relevance < 0 || row.relevance > 100 || (row.authority != null && (row.authority < 0 || row.authority > 100))).length;
   const badAi = input.ai.filter((row) => row.confidence < 0 || row.confidence > 1 || row.costUsd < 0 || !row.responseHash || (row.recommendationPosition != null && row.recommendationPosition < 1)).length;
   return [
     ...issue("rankings", "duplicate_observation", duplicateRanks, "Duplicate keyword/date observations were found."),
-    ...issue("rankings", "invalid_position", badRanks, "Rank positions must be null or between 1 and 100."),
+    ...issue("rankings", "invalid_position", badRanks, `Rank positions must be null or between 1 and ${MAX_ABSOLUTE_RANK}.`),
     ...issue("competitors", "invalid_page", badPages, "Competitor pages must have a web URL and non-negative metrics."),
     ...issue("coverage", "invalid_gap", badGaps, "Keyword-gap positions and metrics are outside provider bounds."),
     ...issue("links", "invalid_link", badLinks, "Link authority or relevance evidence is outside expected bounds."),
