@@ -76,6 +76,23 @@ describe("collection health", () => {
     ]);
   });
 
+  it("accepts absolute SERP ranks above 100 from a depth-100 organic pull", () => {
+    expect(validateCollectionEvidence({
+      rankings: [{ trackedKeywordId: "one", capturedOn: "2026-11-02", position: 112, previousPosition: 104, competitors: [{ position: 131 }] }],
+      competitors: [],
+      gaps: [],
+      links: [],
+      ai: [],
+    })).toEqual([]);
+    expect(validateCollectionEvidence({
+      rankings: [{ trackedKeywordId: "one", capturedOn: "2026-11-02", position: 301, previousPosition: null, competitors: [] }],
+      competitors: [],
+      gaps: [],
+      links: [],
+      ai: [],
+    }).map((item) => item.code)).toEqual(["invalid_position"]);
+  });
+
   it("accepts well-formed stored evidence", () => {
     expect(validateCollectionEvidence({
       rankings: [{ trackedKeywordId: "one", capturedOn: "2026-08-28", position: null, previousPosition: 12, competitors: [{ position: 3 }] }],
